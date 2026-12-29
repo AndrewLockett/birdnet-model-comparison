@@ -4,7 +4,7 @@ A web page that compares BirdNET v2.4 and v3.0 detections from the same recordin
 
 **[Open the page](https://andrewlockett.github.io/birdnet-model-comparison/)**. It starts with an example, and there is nothing to install.
 
-It does not say which model is right, or convert a v2.4 cutoff into a v3.0 one. Only listening can show whether a detection is real, so the page can export the gained or lost detections for review in BirdNET-Analyzer.
+It does not say which model is right, or give one v3.0 cutoff to replace your v2.4 one, because the change is different for every species. Only listening can show whether a detection is real, so the page can export the gained or lost detections for review in BirdNET-Analyzer.
 
 ## Use your own data
 
