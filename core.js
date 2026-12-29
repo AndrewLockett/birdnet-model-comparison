@@ -14,10 +14,11 @@ export function cells(line) {
 }
 const lines = (text) => text.replace(/^\ufeff/, '').split(/\r?\n/).filter(Boolean);
 
-// Official name table: maps each 2.4 class to its 3.0 class. Classes with no match are left out of the comparison.
+// Official name table: maps each 2.4 class to its 3.0 class. Classes with no match are left out of the
+// comparison, and so are sounds such as Engine and Siren, which the table shows by having the same scientific and common name.
 export function readNames(text) {
   const from24 = new Map(), in30 = new Map();
-  for (const l of lines(text).slice(1)) { const [sci24, , sci30, com30] = cells(l); if (sci30) { from24.set(sci24, sci30); in30.set(sci30, com30); } }
+  for (const l of lines(text).slice(1)) { const [sci24, , sci30, com30] = cells(l); if (sci30 && sci30 !== com30) { from24.set(sci24, sci30); in30.set(sci30, com30); } }
   return { from24, in30 };
 }
 

@@ -1,13 +1,13 @@
 // The page: reads the controls, asks core.js for the numbers, and draws them. No calculations here.
-import * as core from './core.js?v=4';
+import * as core from './core.js?v=10';
 
 // The example's files and description live here and nowhere else.
 const EXAMPLE = {
-  file24: 'data/april-2.4.csv',
-  file30: 'data/april-3.0.csv',
-  about: '10 hours of recordings from one spring day (16 April 2026) in an English broadleaved woodland, with scores of 0.10 or more.',
+  file24: 'data/example-2.4.csv.gz',
+  file30: 'data/example-3.0.csv.gz',
+  about: '60 hours of recordings over six spring days (14 to 19 April 2026) in an English broadleaved woodland, with scores of 0.10 or more.',
   cutoffNote: 'In our example, v3.0 starts dropping detections at high cutoffs, because its scores rarely go as high as v2.4\'s.',
-  speciesNote: 'In the example, at the starting cutoffs of 0.75, Robin and Great Tit see a large increase in detections, whilst distinctive species such as Great Spotted Woodpecker and Green Woodpecker see a smaller one.',
+  speciesNote: 'In the example, at the starting cutoffs of 0.75, Robin and Blue Tit see a large increase in detections, whilst others such as Great Spotted Woodpecker and Green Woodpecker see a smaller one.',
 };
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +40,8 @@ const nameOf = (sp) => names.in30.get(sp);
 async function getText(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Could not load ${url}.`);
-  return r.text();
+  const body = url.endsWith('.gz') ? r.body.pipeThrough(new DecompressionStream('gzip')) : r.body;   // the example files are compressed
+  return new Response(body).text();
 }
 
 async function useExample() {
@@ -105,15 +106,17 @@ function openLoad(open) {
 
 function show(p, example) {
   pair = p; isExample = example;
-  selected = null;
   for (const [id, run] of [['cut-24', p.a], ['cut-30', p.b]]) $(id).min = Math.max(run.minConf, 0.01);   // cannot go below what the run recorded
   $('use-example').setAttribute('aria-pressed', example);  // the filled button is the data being shown
   $('open-load').setAttribute('aria-pressed', !example);
   $('source').replaceChildren(el('strong', {}, example ? 'Showing the example: ' : 'Showing your data: '),
-    example ? `${EXAMPLE.about} ${plural(p.a.unmatched.size, 'class', 'classes')} from v2.4 and ${count(p.b.unmatched.size)} from v3.0 are left out, because the other model has no match.` : `${plural(p.files.size, 'recording')}.`);
+    example ? `${EXAMPLE.about} ${plural(p.a.unmatched.size, 'class', 'classes')} from v2.4 and ${count(p.b.unmatched.size)} from v3.0 are left out, because the other model has no match or they are sounds such as engines.` : `${plural(p.files.size, 'recording')}.`);
   $('species-note').textContent = example ? EXAMPLE.speciesNote : '';
   $('status').textContent = '';
   $('results').hidden = false;
+  const s = settings();                                 // start with the detail open for the species at the top of the chart
+  selected = core.compare(pair, s).species.find((r) => r.group === 'compare' && r.n30 >= s.min)?.sp ?? null;
+  $('ear-scope').value = 'all';
   if (example) $('checks').replaceChildren(); else showChecks();
   update();
 }
@@ -133,7 +136,7 @@ function showChecks() {
     items.push(list('Show these recordings', onlyIn[mine]));
   }
   for (const run of [a, b]) if (run.unmatched.size) {
-    items.push(list(`${plural(run.unmatched.size, 'class', 'classes')} in the v${run.version} file left out, because the other model has no match`,
+    items.push(list(`${plural(run.unmatched.size, 'class', 'classes')} in the v${run.version} file left out, because the other model has no match or they are sounds such as engines`,
       [...run.unmatched].sort((x, y) => y[1] - x[1]).map(([sp, n]) => `${sp}: ${plural(n, 'detection')}`)));
   }
   if (!onlyIn['2.4'].length && !onlyIn['3.0'].length) items.push(el('p', {}, 'Every recording is in both files.'));
@@ -153,7 +156,7 @@ function update() {
   for (const e of document.querySelectorAll('.unit')) e.textContent = minutes ? 'minutes' : 'detections';
   $('low-note').textContent = Math.min(s.cut24, s.cut30) < 0.5 ? 'At low cutoffs, expect some species that do not occur in your area.' : '';
   showHeadline(result, s, minutes);
-  showSpecies(result, minutes);
+  showSpecies(result, minutes, s.min);
   listed = new Set(result.species.filter((r) => r.group !== 'rare').map((r) => r.sp));
   showDetail(s, minutes);
   // The cutoff charts are slow for large files, so wait until the controls have stopped moving.
@@ -208,9 +211,9 @@ function countBar(label, n, most) {
   return el('div', { class: 'count' }, el('span', { class: 'model' }, `${label} `), track, el('span', {}, count(n)));
 }
 
-function showSpecies(result, minutes) {
+function showSpecies(result, minutes, min) {
   const byName = (x, y) => nameOf(x.sp).localeCompare(nameOf(y.sp)), sort = $('sort').value;
-  const main = result.species.filter((r) => r.group === 'compare'), few = result.species.filter((r) => r.group === 'few24');
+  const enough = result.species.filter((r) => r.group === 'compare'), main = enough.filter((r) => r.n30 >= min), few30 = enough.filter((r) => r.n30 < min), few = result.species.filter((r) => r.group === 'few24');
   if (['gained', 'n24', 'n30'].includes(sort)) main.sort((x, y) => y[sort] - x[sort]);
   if (sort === 'name') main.sort(byName);                // core.js already sorts by change
 
@@ -218,16 +221,18 @@ function showSpecies(result, minutes) {
 
   $('species').replaceChildren(main.length ? table('main', '', ['Species', 'Lost, kept and gained', 'Count by model', 'Lost', 'Kept', 'Gained', '% kept', 'Change'], main.map((r) => {
     const name = el('th', { scope: 'row', role: 'rowheader' }, pick(r.sp));
-    if (!r.n30) name.append(el('span', { class: 'row-note' }, 'v3.0 found none at this cutoff. This may be a mistake by v2.4, or the species may have been split or renamed.'));
     const cell = (label, text) => el('td', { role: 'cell', 'data-label': label }, text);
     return el('tr', { role: 'row' }, name, el('td', { role: 'cell', class: 'bar-cell' }, stack(r)), el('td', { role: 'cell', class: 'count-cell' }, countBar('v2.4', r.n24, most), countBar('v3.0', r.n30, most)), cell('Lost', count(r.lost)), cell('Kept', count(r.kept)),
       cell('Gained', count(r.gained)), cell('% kept', percent(r.keptShare)), cell('Change', times(r.change)));
   })) : '');
 
   few.sort((x, y) => y.n30 - x.n30);
+  few30.sort((x, y) => y.n24 - x.n24);
   const unit = minutes ? 'minutes' : 'detections';
-  $('few').replaceChildren(few.length ? table('', 'Too few in v2.4 to compare', ['Species', `v2.4 ${unit}`, `v3.0 ${unit}`],
-    few.map((r) => el('tr', { role: 'row' }, el('th', { scope: 'row', role: 'rowheader' }, pick(r.sp)), el('td', { role: 'cell' }, count(r.n24)), el('td', { role: 'cell' }, count(r.n30))))) : '');
+  const counts = (title, rows, note) => (rows.length ? [table('', title, ['Species', `v2.4 ${unit}`, `v3.0 ${unit}`],
+    rows.map((r) => el('tr', { role: 'row' }, el('th', { scope: 'row', role: 'rowheader' }, pick(r.sp)), el('td', { role: 'cell' }, count(r.n24)), el('td', { role: 'cell' }, count(r.n30))))), el('p', { class: 'small' }, note)] : []);
+  $('few').replaceChildren(...counts('Few or none in v2.4', few, 'These are not included in the overview above, because % kept needs enough v2.4 detections.'),
+    ...counts('Few or none in v3.0', few30, 'These are still included in the overview above, because v2.4 detected them often enough.'));
   const rare = result.species.filter((r) => r.group === 'rare').length;
   $('rare').textContent = rare ? `${plural(rare, 'more species was', 'more species were')} below the minimum in both models.` : '';
 }
@@ -352,9 +357,9 @@ function drawScatter() {
   canvas.width = canvas.height = size * scale; canvas.style.width = canvas.style.height = `${size}px`; ink.scale(scale, scale);
   const spread = (w) => ((w.start * 7 + w.file.length) % 19) / 18 * (STRIP - 8) + 4;     // spaces the dots across a strip; the position in it means nothing
   const dots = windows.map((w) => ({ w, x: w.s24 === null ? L - GAP - spread(w) : X(w.s24), y: w.s30 === null ? size - B + GAP + spread(w) : Y(w.s30) }));
-  ink.globalAlpha = 0.6;
   for (const type of ['below', 'kept', 'gained', 'lost']) {
     ink.fillStyle = style.getPropertyValue(type === 'below' ? '--axis' : `--${type}`);
+    ink.globalAlpha = Math.max(type === 'below' ? 0.25 : 0.12, Math.min(0.6, 0.6 * Math.sqrt(500 / shown.count[type])));   // fainter when there are many, so dense areas stand out
     for (const d of dots) if (d.w.type === type) { ink.beginPath(); ink.arc(d.x, d.y, 2.5, 0, 7); ink.fill(); }
   }
   // The cutoff lines go on top of the dots, and run through the strips
@@ -405,10 +410,10 @@ function showEar() {
   $('get-gained').disabled = $('get-lost').disabled = $('ear-scope').disabled = isExample;
   $('ear-status').textContent = '';
 
-  // Keep the person's choice of one species or all, when there is a species to choose
-  const all = $('ear-scope').value === 'all' && $('ear-scope').options.length > 1;
-  $('ear-scope').replaceChildren(...(selected ? [el('option', { value: 'one' }, name)] : []), el('option', { value: 'all' }, 'all species listed above'));
-  if (all) $('ear-scope').value = 'all';
+  // Starts with all species, and keeps the person's choice of one
+  const one = $('ear-scope').value === 'one' && selected;
+  $('ear-scope').replaceChildren(el('option', { value: 'all' }, 'all species listed above'), ...(selected ? [el('option', { value: 'one' }, name)] : []));
+  if (one) $('ear-scope').value = 'one';
 
   $('quick').hidden = !selected;
   $('quick-hint').textContent = selected ? '' : 'Select a species name above to list a few of its gained and lost detections here, with the time of each one.';

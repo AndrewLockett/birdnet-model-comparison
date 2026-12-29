@@ -21,7 +21,7 @@ Your files stay in your browser and nothing is saved.
 
 ## The example
 
-10 hours of recordings from one spring day (16 April 2026) in an English broadleaved woodland. None of the detections have been checked by ear, and one place and season does not necessarily generalise to another.
+60 hours of recordings over six spring days (14 to 19 April 2026) in an English broadleaved woodland. None of the detections have been checked by ear, and one place and season does not necessarily generalise to another.
 
 ## Files
 

@@ -1,5 +1,6 @@
 // Run with: node test.js   Every line must say ok.
 import fs from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import * as C from './core.js';
 let bad = 0; const read = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', what, ok ? '' : `got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`); };
@@ -7,12 +8,12 @@ const names = C.readNames(read('data/names-2.4-to-3.0.csv')), a = C.readRun(read
 const t = (o) => { const { n24, n30, kept, lost, gained } = C.compare(p, o).total; return { n24, n30, kept, lost, gained }; };
 
 is('totals at 0.75, windows', t({}), { n24: 1221, n30: 5283, kept: 1158, lost: 63, gained: 4125 });
-is('totals at 0.50, windows', t({ cut24: 0.5, cut30: 0.5 }), { n24: 2395, n30: 13073, kept: 2277, lost: 118, gained: 10796 });
+is('totals at 0.50, windows', t({ cut24: 0.5, cut30: 0.5 }), { n24: 2385, n30: 13073, kept: 2277, lost: 108, gained: 10796 });
 is('totals at 0.75, minutes', t({ unit: 'minute' }), { n24: 460, n30: 1149, kept: 449, lost: 11, gained: 700 });
 const r = C.compare(p), of = (g) => r.species.filter((s) => s.group === g).map((s) => names.in30.get(s.sp));
 is('species to compare, by change', of('compare'), ['European Robin', 'Great Tit', 'Eurasian Blue Tit', 'Eurasian Treecreeper', 'Coal Tit', 'Goldcrest', 'Eurasian Wren', 'Great Spotted Woodpecker', 'European Green Woodpecker']);
 is('too few in 2.4', of('few24').sort(), ['Common Blackbird', 'Common Chiffchaff', 'Eurasian Jay']);
-is('too few in both', of('rare').length, 30);
+is('too few in both', of('rare').length, 29);
 is('change in total detections', r.total.change.toFixed(1), '4.3');
 const robin = r.species.find((s) => s.sp === 'Erithacus rubecula'); is('Robin', [robin.n24, robin.n30, robin.kept, robin.lost, robin.gained], [155, 1925, 144, 11, 1781]);
 const det = C.detail(p, 'Erithacus rubecula'), sum = (rows, k) => rows.reduce((t, x) => t + x[k], 0), keys = ['n24', 'n30', 'kept', 'lost', 'gained'];
@@ -26,16 +27,17 @@ const mean = (ws) => ws.reduce((t, w) => t + w.start, 0) / ws.length, gainedAll 
 is('quick list: picks evenly across recordings, not mostly from their start or end', Math.abs(mean(many) / mean(gainedAll) - 1) < 0.05, true);
 const top = C.topTwo(r); is('two commonest species: names, % of 2.4 detections, other species, % kept for those', [...top.species, Math.round(top.share * 100), top.rest, Math.round(top.restKept * 100)], ['Nannus troglodytes', 'Erithacus rubecula', 85, 7, 83]);
 is('% kept across cutoffs 0.50, 0.75, 0.85, 0.90', C.sweep(p, {}).filter((s) => [0.5, 0.75, 0.85, 0.9].includes(s.cut)).map((s) => Math.round(s.keptShare * 100)), [97, 95, 73, 18]);
-is('export row counts', [C.exportCsv(p, 'gained').rows, C.exportCsv(p, 'lost').rows], [4271, 88]);
+is('export row counts', [C.exportCsv(p, 'gained').rows, C.exportCsv(p, 'lost').rows], [4271, 84]);
 is('export for one species', C.exportCsv(p, 'gained', { only: new Set(['Erithacus rubecula']) }).rows, 1781);
 const listed = new Set(r.species.filter((s) => s.group !== 'rare').map((s) => s.sp));
 is('export for the species listed on the page', [C.exportCsv(p, 'gained', { only: listed }).rows, C.exportCsv(p, 'lost', { only: listed }).rows], [4238, 64]);
-is('species 3.0 never found, at 0.50', C.compare(p, { cut24: 0.5, cut30: 0.5 }).species.filter((s) => s.group === 'compare' && !s.n30).map((s) => names.in30.get(s.sp)).sort(), ['Engine', "Lady Amherst's Pheasant"]);
+is('species 3.0 never found, at 0.50', C.compare(p, { cut24: 0.5, cut30: 0.5 }).species.filter((s) => s.group === 'compare' && !s.n30).map((s) => names.in30.get(s.sp)).sort(), ["Lady Amherst's Pheasant"]);
 
 const H = 'Start (s),End (s),Scientific name,Common name,Confidence,File,overlap,min_conf\n', run = (rows, v) => C.readRun(H + rows, v, names), fails = (f) => { try { f(); return false; } catch { return true; } };
 const q = C.pair(run('0,3,Corvus monedula,Eurasian Jackdaw,0.9,x.wav,0,0.1\n0,3,Acanthis cabaret,Lesser Redpoll,0.9,x.wav,0,0.1', '2.4'), run('0,3,Coloeus monedula,Western Jackdaw,0.9,C:\\rec\\x.wav,0,0.1', '3.0'));
 is('a window one model did not report has no score, not zero', C.detail(C.pair(run('0,3,Parus major,Great Tit,0.9,x.wav,0,0.1', '2.4'), run('3,6,Parus major,Great Tit,0.3,x.wav,0,0.1', '3.0')), 'Parus major').windows.map((w) => [w.s24, w.s30, w.type]), [[0.9, null, 'lost'], [null, 0.3, 'below']]);
 is('renamed species still match, unmatched classes are left out', C.compare(q, { min: 1 }).total.kept + '/' + C.compare(q, { min: 1 }).total.n24, '1/1');
+is('sounds such as Engine are left out, but Dog stays', [names.from24.has('Engine'), names.from24.has('Siren'), names.from24.has('Power tools'), names.from24.has('Dog')], [false, false, false, true]);
 is('unmatched classes are listed', [...q.a.unmatched.keys()], ['Acanthis cabaret']);
 is('overlapping run is refused', fails(() => run('0,3,Parus major,Great Tit,0.9,x.wav,1.5,0.1', '3.0')), true);
 is('5-second run is refused', fails(() => run('0,5,Parus major,Great Tit,0.9,x.wav,0,0.1', '3.0')), true);
@@ -43,4 +45,7 @@ const row = (site, f, conf = 0.9) => `0,3,Parus major,Great Tit,${conf},${site}/
 const s3 = C.pair(run([row('Site 1', 'x'), row('Site 2', 'x')].join('\n'), '2.4'), run([row('Site 1', 'x'), row('Site 2', 'x'), row('Site 2', 'y')].join('\n'), '3.0'));
 is('same file name at two sites is kept apart, and a recording 2.4 found nothing in still counts', C.compare(s3, { min: 1 }).total.kept + ' kept, ' + C.compare(s3, { min: 1 }).total.gained + ' gained', '2 kept, 1 gained');
 is('recordings in only one run are listed', s3.onlyIn, { '2.4': [], '3.0': ['Site 2/y.wav'] });
+const example = (v) => C.readRun(gunzipSync(fs.readFileSync(new URL(`data/example-${v}.csv.gz`, import.meta.url))).toString('utf8'), v, names), e = C.pair(example('2.4'), example('3.0'));
+is('page example at 0.75: v2.4, v3.0, kept, lost, gained, species, recordings', [...['n24', 'n30', 'kept', 'lost', 'gained'].map((k) => C.compare(e).total[k]), C.compare(e).species.filter((s) => s.group === 'compare').length, e.files.size], [9415, 34046, 8959, 456, 25087, 19, 61]);
+
 console.log(bad ? `\n${bad} FAILED` : '\nAll checks passed'); process.exit(bad ? 1 : 0);

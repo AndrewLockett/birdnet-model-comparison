@@ -9,8 +9,8 @@
 <meta name="description" content="See which detections were kept, gained and lost between BirdNET v2.4 and v3.0, species by species, using your own recordings.">
 <link rel="icon" href="data:,">
 <!-- After changing style.css, page.js or core.js, raise ?v= here and at the top of page.js, so browsers do not use an old saved copy. -->
-<link rel="stylesheet" href="style.css?v=4">
-<script type="module" src="page.js?v=4"></script>
+<link rel="stylesheet" href="style.css?v=10">
+<script type="module" src="page.js?v=10"></script>
 </head>
 <body>
 <header>
@@ -82,7 +82,7 @@
         <label><input type="radio" name="unit" value="minute"> minutes with detections</label>
       </fieldset>
       <div>
-        <label for="min"><span>Minimum <span class="unit">detections</span> in v2.4</span>
+        <label for="min"><span>Minimum <span class="unit">detections</span></span>
           <input type="number" id="min" min="1" step="1" value="10" aria-describedby="min-note"></label>
         <p id="min-note" class="small">Lower to see rare species. Raise for large sets of recordings, as false positives build up.</p>
       </div>
@@ -149,7 +149,7 @@
       <div class="columns">
         <figure><figcaption>Scores from each model</figcaption>
           <div id="scatter" class="chart"></div>
-          <p class="small">Each dot is one 3-second window. The dashed lines are your cutoffs. Dots in the shaded strips were reported by one model only: the other model's score was below the minimum confidence of its run, which does not mean zero.</p>
+          <p class="small">Each dot is one 3-second window. Stronger colour means more dots, but only compare this within one colour. The dashed lines are your cutoffs. Dots in the shaded strips were reported by one model only: the other model's score was below the minimum confidence of its run, which does not mean zero.</p>
         </figure>
         <figure><figcaption id="rec-title"></figcaption>
           <div id="recordings" class="scroll" tabindex="0" role="region" aria-labelledby="rec-title"></div>
@@ -161,7 +161,6 @@
     <section id="ear" aria-labelledby="ear-title">
       <h2 id="ear-title">Check by ear</h2>
       <p>Only listening can show whether a gained or lost detection is real. Take a quick look at a few examples below in your audio tool (Raven, Audacity etc), or check a random sample properly using BirdNET-Analyzer.</p>
-      <p id="ear-example" class="warn">The example has no recordings to listen to, so the downloads are turned off. Load your own data to use them.</p>
 
       <h3>Examples for a quick look in your audio tool</h3>
       <p id="quick-hint"></p>
@@ -172,7 +171,9 @@
       </div>
 
       <h3>Full validation using BirdNET-Analyzer</h3>
+      <p id="ear-example" class="warn">The example has no recordings to listen to, so the downloads are turned off. Load your own data to use them.</p>
       <p><label for="ear-scope">Download <select id="ear-scope"></select></label></p>
+      <p class="small">To check just one species, select its name in the chart above, then choose it here. Segments puts the clips for each species in a separate folder.</p>
       <p class="buttons">
         <button type="button" id="get-gained">Download gained</button>
         <button type="button" id="get-lost">Download lost</button>
@@ -183,7 +184,7 @@
         <li>In Analyzer, open <strong>Segments</strong>. For the audio directory, choose the folder holding your recordings. For the result directory, choose the folder holding the downloaded file.</li>
         <li>Choose a new, empty output directory, and a different one for gained and lost. Otherwise the clips are mixed together.</li>
         <li>Leave the minimum confidence at 0.25. It must not be higher than the cutoff you used here.</li>
-        <li>Set the collection mode to random and the maximum number of segments to 20.</li>
+        <li>Set the collection mode to random and the maximum number of segments to 20. That is 20 for each species.</li>
         <li>Open <strong>Review</strong> and mark each clip positive or negative. Review every clip, because Analyzer plays the highest scores first and stopping early would flatter the result.</li>
         <li>Ignore the threshold Review suggests. These clips are only the gained or lost detections, so it does not apply to v3.0 in general.</li>
       </ol>
@@ -199,7 +200,7 @@
       <li><strong>Kept</strong>: both models are at or above their own cutoff. <strong>Lost</strong>: v2.4 only. <strong>Gained</strong>: v3.0 only.</li>
       <li><strong>% kept</strong> is kept divided by all v2.4 detections. <strong>Change</strong> is all v3.0 detections divided by all v2.4 detections, so 4× means v3.0 made four times as many.</li>
       <li>A species is compared if v2.4 detected it at least the minimum number of times. The overall figures cover those species only.</li>
-      <li>Species are matched through the BirdNET team's name table and shown by their v3.0 name. Classes that only one model has are left out, because they would always count as lost or gained.</li>
+      <li>Species are matched through the BirdNET team's name table and shown by their v3.0 name. Classes that only one model has are left out, because they would always count as lost or gained. Sounds such as engines and sirens are left out too.</li>
       <li>A shorter window at the end of a recording is left out.</li>
     </ul>
     <h3>Limits</h3>
