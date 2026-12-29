@@ -23,15 +23,7 @@ Your files stay in your browser and nothing is saved.
 
 10 hours of recordings from one spring day (16 April 2026) in an English broadleaved woodland. None of the detections have been checked by ear, and one place and season does not necessarily generalise to another.
 
-## Run it locally
-
-The page needs a web server, so opening `index.html` straight from a folder will not work. With Python installed, run this in the project folder:
-
-```
-python -m http.server 8000 --bind 127.0.0.1
-```
-
-Then open http://localhost:8000. To run the check figures (needs Node.js): `node test.js`
+## Files
 
 | File | What it does |
 |---|---|
