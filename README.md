@@ -23,6 +23,8 @@ Your files stay in your browser and nothing is saved.
 
 60 hours of recordings over six spring days (14 to 19 April 2026) in an English broadleaved woodland. None of the detections have been checked by ear, and one place and season does not necessarily generalise to another.
 
+A second, labelled example uses 543 one-minute recordings from seven sites in Scotland, Germany, Poland, Sweden and Ukraine, from the [WABAD dataset](https://doi.org/10.5281/zenodo.17293588). Experts labelled the birds in them, so it can show how many lost and gained detections match a label. Species that do not occur at a site were left out for both models.
+
 ## Files
 
 | File | What it does |
@@ -31,8 +33,9 @@ Your files stay in your browser and nothing is saved.
 | `index.html`, `style.css`, `page.js` | The page |
 | `test.js` | Check figures |
 | `make_example.py` | Makes example files from Analyzer CSVs, without folder paths |
-| `data/` | The example and the species name table |
+| `make_labelled.py` | Checks Analyzer CSVs against WABAD's expert labels |
+| `data/` | The examples and the species name table |
 
 ## Licence and credits
 
-The code is under the [MIT licence](LICENSE). The species name table is by the BirdNET team, also under the [MIT licence](data/names-LICENSE.txt). This is an independent tool, not made by the BirdNET team.
+The code is under the [MIT licence](LICENSE). The species name table is by the BirdNET team, also under the [MIT licence](data/names-LICENSE.txt). The labelled example's two result files are not covered by the MIT licence: they are for [non-commercial use only](data/labelled-LICENSE.txt). This is an independent tool, not made by the BirdNET team.

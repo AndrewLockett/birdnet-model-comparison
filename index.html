@@ -9,36 +9,35 @@
 <meta name="description" content="See which detections were kept, gained and lost between BirdNET v2.4 and v3.0, species by species, using your own recordings.">
 <link rel="icon" href="data:,">
 <!-- After changing style.css, page.js or core.js, raise ?v= here and at the top of page.js, so browsers do not use an old saved copy. -->
-<link rel="stylesheet" href="style.css?v=10">
-<script type="module" src="page.js?v=10"></script>
+<link rel="stylesheet" href="style.css?v=21">
+<script type="module" src="page.js?v=21"></script>
 </head>
 <body>
 <header>
   <h1>BirdNET Model v2.4 vs v3.0 detection comparison</h1>
-  <p class="lead">Use this utility to see which detections were kept, lost or gained for each species when the same recordings are run through both models. View example data or load your own detections.</p>
-
-  <h2>How do your BirdNET v2.4 results compare to the new v3.0 model?</h2>
-  <p>The new BirdNET model v3.0 will score the same sound recordings differently from v2.4, generally gaining some detections and hopefully reducing false positives. If you switch models, your detection counts will change so trends and appropriate confidence thresholds will need to be reviewed. This tool shows the extent of the changes, species by species, using your own recordings.</p>
+  <p class="lead">See which detections are kept, lost or gained for each species when the same recordings are run through both models.</p>
+  <p>BirdNET v3.0 scores recordings differently from v2.4, so switching will change your detection counts, and you will need to review your trends and confidence cutoffs. In the BirdNET team's own <a href="https://github.com/birdnet-team/birdnet-V3.0-dev#benchmark">benchmark</a>, v3.0 has about twice the average precision of v2.4.</p>
   <div class="columns">
     <div>
-      <h3>What it is for</h3>
+      <h2>What it is for</h2>
       <ul>
-        <li>Checking impact of adjusting confidence cutoffs on both models. How does adjusting cutoffs change the total number of detections and the % of v2.4 detections kept by v3.0?</li>
-        <li>Seeing which species are most impacted by a switch from v2.4 to v3.0.</li>
-        <li>Deciding which species to check by ear, to determine accuracy of the new model. The tool helps by listing gained & lost detections to listen to.</li>
+        <li>Seeing which species change most between v2.4 and v3.0.</li>
+        <li>Seeing how the cutoffs affect what v3.0 loses and gains.</li>
+        <li>Choosing which species and Segments to check by ear.</li>
       </ul>
     </div>
     <div>
-      <h3>What it is not for</h3>
+      <h2>What it is not for</h2>
       <ul>
-        <li>Choosing a new global confidence cutoff. No single v3.0 cutoff reproduces v2.4's results, because the change is different for every species. Setting a cutoff on v3.0 that gives the same overall detection count as v2.4 is NOT a valid approach.</li>
-        <li>Proving which model is right. A gained detection may be a bird that v2.4 missed, or a new false positive. A lost detection may be a v2.4 false positive that v3.0 avoided, or a bird it missed. You need to listen to validate the changes.</li>
+        <li>Choosing a global v3.0 cutoff for all species. The impact is different for each species.</li>
+		<li>Proving which model is right. Only listening can tell.</li>
       </ul>
     </div>
   </div>
-  <p><strong>What to do with the result.</strong> Pick the species that matter to your project, especially those with a large change, and review a random sample of what was gained and lost. If you have a long-running project, the BirdNET team advises staying with one model or analysing all your recordings again with the new one.</p>
+  <p>For a long-running project, the BirdNET team advises staying with one model or analysing all your recordings again with the new one.</p>
   <p class="buttons">
-    <button type="button" id="use-example">View example</button>
+    <button type="button" id="use-example">April woodland example</button>
+    <button type="button" id="use-labelled">Expert-labelled example</button>
     <button type="button" id="open-load" aria-expanded="false" aria-controls="load">Load your own data</button>
   </p>
 </header>
@@ -46,20 +45,20 @@
 <main>
   <section id="load" class="panel" aria-labelledby="load-title" hidden>
     <h2 id="load-title">Load your own data</h2>
-    <p>Run the same folder of sound recordings through BirdNET-Analyzer twice, once with each model, using these settings both times:</p>
+    <p>Run the same folder of recordings through BirdNET-Analyzer once with each model, using the same settings:</p>
     <ul>
       <li>overlap 0</li>
       <li>sensitivity 1.0</li>
       <li>location filter off</li>
       <li>minimum confidence 0.10 or lower</li>
       <li>output as CSV, combined into one table</li>
-      <li>save with 2.4 and 3.0 in the file name</li>
+      <li>2.4 or 3.0 in the file name, so the tool can spot a swap</li>
     </ul>
     <div class="files">
       <label>BirdNET v2.4 CSV <input type="file" id="file-24" accept=".csv,text/csv"></label>
       <label>BirdNET v3.0 CSV <input type="file" id="file-30" accept=".csv,text/csv"></label>
     </div>
-    <p><strong>Your files stay in your browser and nothing is saved.</strong> Check that each file is in the right box. The tool can only spot a swap if the file names include 2.4 or 3.0.</p>
+    <p><strong>Your files stay in your browser and nothing is saved.</strong></p>
     <p id="swap-warning" class="warn" role="status"></p>
     <p id="load-status" role="status"></p>
     <div id="checks"></div>
@@ -71,21 +70,13 @@
     <p id="source"></p>
 
     <form id="controls" class="panel" aria-labelledby="controls-title">
-      <p id="controls-title">Test impact of confidence cutoffs across both models:</p>
+      <p id="controls-title">Test the impact of confidence cutoffs</p>
       <label for="cut-24">Cutoff for v2.4: <output id="cut-24-out" for="cut-24"></output>
         <input type="range" id="cut-24" min="0.10" max="0.95" step="0.01" value="0.75"></label>
       <label for="cut-30">Cutoff for v3.0: <output id="cut-30-out" for="cut-30"></output>
         <input type="range" id="cut-30" min="0.10" max="0.95" step="0.01" value="0.75"></label>
-      <fieldset>
-        <legend>Count</legend>
-        <label><input type="radio" name="unit" value="window" checked> 3-second windows</label>
-        <label><input type="radio" name="unit" value="minute"> minutes with detections</label>
-      </fieldset>
-      <div>
-        <label for="min"><span>Minimum <span class="unit">detections</span></span>
-          <input type="number" id="min" min="1" step="1" value="10" aria-describedby="min-note"></label>
-        <p id="min-note" class="small">Lower to see rare species. Raise for large sets of recordings, as false positives build up.</p>
-      </div>
+      <label for="unit">Count
+        <select id="unit"><option value="window">3-second windows</option><option value="minute">minutes with detections</option></select></label>
       <p id="low-note" class="small warn" role="status"></p>
     </form>
 
@@ -94,33 +85,36 @@
       <p id="headline"></p>
       <p id="top-two"></p>
       <dl id="totals"></dl>
-      <p class="small">None of these detections has been checked by ear. Kept means both models reported it, not that it is correct.</p>
+      <p class="small"><span id="unchecked">These detections have not been checked by ear.</span> Kept means both models reported it, not that it is correct.</p>
+      <div id="labels" hidden>
+        <h3>Do they match an expert label?</h3>
+        <div id="labels-total"></div>
+        <p class="small">A match means an expert labelled the same species in the same 3-second window. No match is not always a mistake, because experts can miss a call. Leaving out species with few v2.4 detections can make the % matching look higher.</p>
+        <details><summary>Show matches by species</summary><div id="labels-species" class="scroll"></div></details>
+      </div>
     </section>
 
-    <section id="cutoff" aria-labelledby="cutoff-title">
-      <h2 id="cutoff-title">Impact of cutoff on % kept and total <span class="unit">detections</span></h2>
-      <p>These charts cover all compared species and use the same cutoff across both models. They show how the % kept and change in total detections vary as the cutoff increases. They do not show which cutoff is best. That can only be determined by listening to and validating detections.</p>
+    <details id="cutoff" class="fold">
+      <summary><h2>Impact of cutoff on % kept and total <span class="unit">detections</span></h2></summary>
+      <p>All compared species together, with the same cutoff on both models. The charts do not show which cutoff is best.</p>
       <p id="cutoff-note"></p>
       <div id="sweep">
         <figure><figcaption>% of v2.4 that v3.0 kept</figcaption><div id="chart-kept" class="chart"></div></figure>
         <figure><figcaption>Change in total <span class="unit">detections</span></figcaption><div id="chart-change" class="chart"></div></figure>
       </div>
-      <details><summary>Show the numbers behind these charts</summary><div id="sweep-table" class="scroll"></div></details>
-    </section>
+    </details>
 
     <section id="by-species" aria-labelledby="species-title">
       <h2 id="species-title">Species by species</h2>
-      <p>The charts below show the level of agreement between the models, at the selected cutoffs. Kept (grey) shows both models scored above the cutoff. Typically v3.0 will gain more detections than are lost. In the BirdNET team's own <a href="https://github.com/birdnet-team/birdnet-V3.0-dev#benchmark">benchmark</a>, v3.0 has about twice the average precision of v2.4, and it was trained on a larger, more diverse dataset. Hopefully these gained detections will be true positives. Some detections may be lost with v3.0 but these may have been false positives in v2.4. Raising the cutoff for v3.0 will reduce the number gained, but may result in lost previously correct detections.</p>
-      <p>Only listening to gained & lost examples can confirm model accuracy. <strong>This simply gives you the heads up on which species see the greatest changes and should be focussed on</strong>.</p>
-      <p id="species-note"></p>
-      <p>Each coloured bar is scaled to that species' own total, so compare the colours within a bar. The thin bars beside it show each model's count on one shared scale, so use those to compare species.</p>
-      <p class="hint">Select a species name to see its score distribution by model and its recording files.</p>
+      <p class="hint">Select a species name to see its scores and recordings.</p>
+      <p>The coloured bars show the mix within each species. To compare counts between species, use the thin bars.</p>
       <div class="chart-top">
         <ul class="legend" aria-label="Colours">
           <li><span class="key lost"></span>Lost: v2.4 only</li>
           <li><span class="key kept"></span>Kept: both</li>
           <li><span class="key gained"></span>Gained: v3.0 only</li>
         </ul>
+        <label for="min">Minimum <span class="unit">detections</span> <input type="number" id="min" min="1" step="1" value="10"></label>
         <label for="sort">Sort by <select id="sort">
           <option value="change">change</option>
           <option value="gained">number gained</option>
@@ -146,73 +140,84 @@
         <li><span class="key gained"></span>Gained: v3.0 only <strong id="n-gained"></strong></li>
         <li><span class="key below"></span>Below both cutoffs <strong id="n-below"></strong></li>
       </ul>
+      <p id="sp-labels"></p>
       <div class="columns">
         <figure><figcaption>Scores from each model</figcaption>
           <div id="scatter" class="chart"></div>
-          <p class="small">Each dot is one 3-second window. Stronger colour means more dots, but only compare this within one colour. The dashed lines are your cutoffs. Dots in the shaded strips were reported by one model only: the other model's score was below the minimum confidence of its run, which does not mean zero.</p>
+          <p class="small">Each dot is one 3-second window, and the dashed lines are your cutoffs. Within a colour, stronger means more dots. Dots in the shaded strips were reported by one model only: the other scored below its minimum confidence, which does not mean zero.</p>
         </figure>
         <figure><figcaption id="rec-title"></figcaption>
           <div id="recordings" class="scroll" tabindex="0" role="region" aria-labelledby="rec-title"></div>
-          <p class="small">These bars share one scale, so their lengths can be compared between recordings.</p>
         </figure>
       </div>
-    </section>
-
-    <section id="ear" aria-labelledby="ear-title">
-      <h2 id="ear-title">Check by ear</h2>
-      <p>Only listening can show whether a gained or lost detection is real. Take a quick look at a few examples below in your audio tool (Raven, Audacity etc), or check a random sample properly using BirdNET-Analyzer.</p>
-
-      <h3>Examples for a quick look in your audio tool</h3>
-      <p id="quick-hint"></p>
-      <div id="quick" hidden>
-        <p>Open the recording in your audio tool and go to the start time, which is counted from the beginning of that recording. These are picked at random. A handful can show an obvious problem, but it is too few to judge the species.</p>
+      <div id="quick">
+        <h3>Quick look</h3>
+        <p>Random examples to open in your audio tool (Raven, Audacity etc). They can show an obvious problem, but are too few to judge a species.</p>
         <button type="button" id="quick-more">Show different ones</button>
         <div class="columns"><div id="quick-gained" class="scroll"></div><div id="quick-lost" class="scroll"></div></div>
       </div>
+      <details id="sp-find">
+      <summary>Already have a v2.4 cutoff for this species? Find one for v3.0</summary>
+      <p>Set the v2.4 cutoff that you have checked by ear:</p>
+      <label id="sp-cut-label" for="sp-cut">v2.4 cutoff for <span id="sp-cut-name"></span>: <output id="sp-cut-out" for="sp-cut"></output>
+        <input type="range" id="sp-cut" min="0.10" max="0.95" step="0.01" value="0.75"></label>
+      <p id="sp-cut-note" class="small"></p>
+      <p id="sp-sweep-none">v2.4 has none of this species at this cutoff, so there is nothing to compare.</p>
+      <div id="sp-sweep">
+        <p id="sp-sweep-now"></p>
+        <div class="columns">
+          <figure><figcaption>% of v2.4 that v3.0 kept</figcaption><div id="chart-sp-kept" class="chart"></div></figure>
+          <figure><figcaption>Number gained by v3.0</figcaption><div id="chart-sp-gained" class="chart"></div></figure>
+        </div>
+        <p>Point at a chart to read both values. Look for the highest v3.0 cutoff before % kept starts to drop, then listen to the gained detections just above it. To list or download them, set both cutoffs at the top of the page.</p>
+        <p class="small">Do not aim for 100% kept, because some lost detections may be v2.4 mistakes.</p>
+      </div>
+      </details>
+    </section>
 
-      <h3>Full validation using BirdNET-Analyzer</h3>
-      <p id="ear-example" class="warn">The example has no recordings to listen to, so the downloads are turned off. Load your own data to use them.</p>
+    <section id="ear" aria-labelledby="ear-title">
+      <h2 id="ear-title">Check by ear in BirdNET-Analyzer</h2>
+      <p id="ear-example" class="warn">The examples have no recordings, so downloads are turned off. Load your own data to use them.</p>
       <p><label for="ear-scope">Download <select id="ear-scope"></select></label></p>
-      <p class="small">To check just one species, select its name in the chart above, then choose it here. Segments puts the clips for each species in a separate folder.</p>
+      <p class="small">For just one species, select its name in the chart above, then choose it here.</p>
       <p class="buttons">
         <button type="button" id="get-gained">Download gained</button>
         <button type="button" id="get-lost">Download lost</button>
       </p>
       <p id="ear-status" role="status"></p>
-      <p>Both files must be named <code>BirdNET_CombinedTable.csv</code>, because that is the name Analyzer looks for. Save each one in its own empty folder (gained & lost), and do not let your browser rename it.</p>
+      <details><summary>How to review them</summary>
       <ol>
-        <li>In Analyzer, open <strong>Segments</strong>. For the audio directory, choose the folder holding your recordings. For the result directory, choose the folder holding the downloaded file.</li>
-        <li>Choose a new, empty output directory, and a different one for gained and lost. Otherwise the clips are mixed together.</li>
+        <li>Save gained and lost in separate, empty folders. Keep the name <code>BirdNET_CombinedTable.csv</code>, because Analyzer looks for it.</li>
+        <li>In Analyzer, open <strong>Segments</strong>. Choose your recordings as the audio directory, the folder with the download as the result directory, and a new, empty output directory for each of gained and lost.</li>
         <li>Leave the minimum confidence at 0.25. It must not be higher than the cutoff you used here.</li>
-        <li>Set the collection mode to random and the maximum number of segments to 20. That is 20 for each species.</li>
-        <li>Open <strong>Review</strong> and mark each clip positive or negative. Review every clip, because Analyzer plays the highest scores first and stopping early would flatter the result.</li>
-        <li>Ignore the threshold Review suggests. These clips are only the gained or lost detections, so it does not apply to v3.0 in general.</li>
+        <li>Set the collection mode to random and the maximum number of segments to 20, which is 20 for each species.</li>
+        <li>Open <strong>Review</strong> and mark every clip positive or negative. Analyzer plays the highest scores first, so stopping early would flatter the result.</li>
+        <li>Ignore the threshold Review suggests, because it is based only on these clips.</li>
       </ol>
-      <p>Twenty clips give only a rough idea. If 19 of 20 are correct, the true figure could be anywhere from about 76% to 99% (95% confidence range, assuming a random sample from a much larger number of detections).</p>
+      <p>Twenty clips give only a rough idea. If 19 of 20 are correct, the true figure could be anywhere from about 76% to 99% (95% confidence range).</p>
+      </details>
     </section>
   </div>
 
-  <section aria-labelledby="notes-title">
-    <h2 id="notes-title">Notes</h2>
+  <details id="notes" class="fold">
+    <summary><h2>Notes and licence</h2></summary>
     <h3>How the numbers are worked out</h3>
     <ul>
-      <li>One detection is one 3-second window of one recording, for one species, with a score at or above the cutoff. If you count minutes with detections, each minute of a recording counts once for a species, however many detections it has. Minutes are counted from the start of the recording.</li>
-      <li><strong>Kept</strong>: both models are at or above their own cutoff. <strong>Lost</strong>: v2.4 only. <strong>Gained</strong>: v3.0 only.</li>
-      <li><strong>% kept</strong> is kept divided by all v2.4 detections. <strong>Change</strong> is all v3.0 detections divided by all v2.4 detections, so 4× means v3.0 made four times as many.</li>
-      <li>A species is compared if v2.4 detected it at least the minimum number of times. The overall figures cover those species only.</li>
-      <li>Species are matched through the BirdNET team's name table and shown by their v3.0 name. Classes that only one model has are left out, because they would always count as lost or gained. Sounds such as engines and sirens are left out too.</li>
-      <li>A shorter window at the end of a recording is left out.</li>
+      <li>A detection is one 3-second window of a recording, for one species, scoring at or above that model's cutoff. A shorter window at the end is left out. In minutes, each minute counts once for a species.</li>
+      <li><strong>% kept</strong> is kept divided by all v2.4 detections. <strong>Change</strong> is all v3.0 detections divided by all v2.4 detections, so 4× means four times as many.</li>
+      <li>The overview covers only species with at least the minimum number of v2.4 detections. Raise the minimum for many recordings, as false positives build up.</li>
+      <li>Species are matched through the BirdNET team's name table and shown by their v3.0 name. Classes that only one model has are left out, and so are sounds such as engines.</li>
     </ul>
     <h3>Limits</h3>
     <ul>
-      <li>One place and season does not necessarily generalise to another.</li>
-      <li>If both models make the same mistake, it counts as kept.</li>
-      <li>No detections does not mean no birds were present, both models could have missed them.</li>
-      <li>A few dozen species have a different taxonomic split across the two models. For example, v2.4's Herring Gull became European Herring Gull and American Herring Gull. The name table follows only one part of each split, so the other part is not compared. See Analyzer's page on <a href="https://birdnet-team.github.io/BirdNET-Analyzer/stable/best-practices/species-lists.html">names in v2.4 and v3.0</a>.</li>
+      <li>Results from one place and season may not apply to another.</li>
+      <li>No detections does not mean no birds, because both models could have missed them.</li>
+      <li>A few dozen species were split between the two models. For example, v2.4's Herring Gull became European Herring Gull and American Herring Gull. Only one part of each split is compared. See Analyzer's page on <a href="https://birdnet-team.github.io/BirdNET-Analyzer/stable/best-practices/species-lists.html">names in v2.4 and v3.0</a>.</li>
     </ul>
-    <h3>Credits</h3>
-    <p>The name table is by the BirdNET team (MIT licence). This is an independent tool for users of <a href="https://github.com/birdnet-team/BirdNET-Analyzer">BirdNET-Analyzer</a>. The <a href="https://github.com/AndrewLockett/birdnet-model-comparison">code for this page</a> is on GitHub (MIT licence).</p>
-  </section>
+    <h3>Credits and licence</h3>
+    <p>An independent tool for users of <a href="https://github.com/birdnet-team/BirdNET-Analyzer">BirdNET-Analyzer</a>. The <a href="https://github.com/AndrewLockett/birdnet-model-comparison">code</a> and the BirdNET team's name table are under the MIT licence.</p>
+    <p>The labelled example uses <a href="https://doi.org/10.5281/zenodo.17293588">WABAD, the World Annotated Bird Acoustic Dataset</a> (Pérez-Granados and others, 2025). Its two result files are for non-commercial use only (CC BY-NC 4.0).</p>
+  </details>
 </main>
 </body>
 </html>

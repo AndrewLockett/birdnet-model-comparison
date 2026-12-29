@@ -33,6 +33,14 @@ const listed = new Set(r.species.filter((s) => s.group !== 'rare').map((s) => s.
 is('export for the species listed on the page', [C.exportCsv(p, 'gained', { only: listed }).rows, C.exportCsv(p, 'lost', { only: listed }).rows], [4238, 64]);
 is('species 3.0 never found, at 0.50', C.compare(p, { cut24: 0.5, cut30: 0.5 }).species.filter((s) => s.group === 'compare' && !s.n30).map((s) => names.in30.get(s.sp)).sort(), ["Lady Amherst's Pheasant"]);
 
+const unzip = (f) => gunzipSync(fs.readFileSync(new URL(f, import.meta.url))).toString('utf8');
+const w = C.pair(C.readRun(unzip('data/labelled-2.4.csv.gz'), '2.4', names), C.readRun(unzip('data/labelled-3.0.csv.gz'), '3.0', names)), lab = C.labels(w).total;
+is('WABAD: lost, kept and gained, and how many match an expert label', [lab.lost, lab.kept, lab.gained].map((x) => [x.n, x.match]), [[168, 131], [1167, 1108], [4166, 3743]]);
+const seen = new Set(C.compare(w).species.filter((x) => x.group === 'compare').map((x) => x.sp)), few = C.labels(w, { only: seen }).total;
+is('WABAD, species in the overview only: the same lost, kept and gained as the overview', [few.lost, few.kept, few.gained].map((x) => x.n), ['lost', 'kept', 'gained'].map((k) => C.compare(w).total[k]));
+is('WABAD, species in the overview only: how many match', [few.lost, few.kept, few.gained].map((x) => x.match), [112, 1036, 3027]);
+is('files without labels give no label results', C.labels(p), null);
+
 const H = 'Start (s),End (s),Scientific name,Common name,Confidence,File,overlap,min_conf\n', run = (rows, v) => C.readRun(H + rows, v, names), fails = (f) => { try { f(); return false; } catch { return true; } };
 const q = C.pair(run('0,3,Corvus monedula,Eurasian Jackdaw,0.9,x.wav,0,0.1\n0,3,Acanthis cabaret,Lesser Redpoll,0.9,x.wav,0,0.1', '2.4'), run('0,3,Coloeus monedula,Western Jackdaw,0.9,C:\\rec\\x.wav,0,0.1', '3.0'));
 is('a window one model did not report has no score, not zero', C.detail(C.pair(run('0,3,Parus major,Great Tit,0.9,x.wav,0,0.1', '2.4'), run('3,6,Parus major,Great Tit,0.3,x.wav,0,0.1', '3.0')), 'Parus major').windows.map((w) => [w.s24, w.s30, w.type]), [[0.9, null, 'lost'], [null, 0.3, 'below']]);
@@ -45,7 +53,12 @@ const row = (site, f, conf = 0.9) => `0,3,Parus major,Great Tit,${conf},${site}/
 const s3 = C.pair(run([row('Site 1', 'x'), row('Site 2', 'x')].join('\n'), '2.4'), run([row('Site 1', 'x'), row('Site 2', 'x'), row('Site 2', 'y')].join('\n'), '3.0'));
 is('same file name at two sites is kept apart, and a recording 2.4 found nothing in still counts', C.compare(s3, { min: 1 }).total.kept + ' kept, ' + C.compare(s3, { min: 1 }).total.gained + ' gained', '2 kept, 1 gained');
 is('recordings in only one run are listed', s3.onlyIn, { '2.4': [], '3.0': ['Site 2/y.wav'] });
-const example = (v) => C.readRun(gunzipSync(fs.readFileSync(new URL(`data/example-${v}.csv.gz`, import.meta.url))).toString('utf8'), v, names), e = C.pair(example('2.4'), example('3.0'));
+const example = (v) => C.readRun(unzip(`data/example-${v}.csv.gz`), v, names), e = C.pair(example('2.4'), example('3.0'));
 is('page example at 0.75: v2.4, v3.0, kept, lost, gained, species, recordings', [...['n24', 'n30', 'kept', 'lost', 'gained'].map((k) => C.compare(e).total[k]), C.compare(e).species.filter((s) => s.group === 'compare').length, e.files.size], [9415, 34046, 8959, 456, 25087, 19, 61]);
+
+const cuts = [0.1, 0.5, 0.75, 0.83, 0.95], pick = (rows) => rows.map((x) => [x.kept, x.lost, x.gained]);
+for (const unit of ['window', 'minute']) is(`Robin with v2.4 fixed at 0.75, v3.0 moving (${unit}): same as comparing at each cutoff`,
+  pick(C.speciesSweep(e, 'Erithacus rubecula', { cut24: 0.75, unit }).filter((x) => cuts.includes(x.cut))), pick(cuts.map((cut30) => C.compare(e, { cut24: 0.75, cut30, unit }).species.find((x) => x.sp === 'Erithacus rubecula'))));
+is('Robin lost and gained at v3.0 cutoffs of 0.50, 0.75 and 0.85', C.speciesSweep(e, 'Erithacus rubecula').filter((x) => [0.5, 0.75, 0.85].includes(x.cut)).map((x) => [x.lost, x.gained]), [[4, 22899], [74, 8241], [465, 1600]]);
 
 console.log(bad ? `\n${bad} FAILED` : '\nAll checks passed'); process.exit(bad ? 1 : 0);

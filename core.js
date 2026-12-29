@@ -25,7 +25,7 @@ export function readNames(text) {
 // One Analyzer combined CSV. version is '2.4' or '3.0'.
 export function readRun(text, version, names) {
   const all = lines(text), header = all[0], h = cells(header).map((x) => x.trim().toLowerCase());
-  const at = Object.fromEntries(['start (s)', 'end (s)', 'scientific name', 'confidence', 'file', 'overlap', 'min_conf', 'species_list', 'week'].map((n) => [n, h.indexOf(n)]));
+  const at = Object.fromEntries(['start (s)', 'end (s)', 'scientific name', 'confidence', 'file', 'overlap', 'min_conf', 'species_list', 'week', 'expert_label'].map((n) => [n, h.indexOf(n)]));
   const missing = ['start (s)', 'end (s)', 'scientific name', 'confidence', 'file'].filter((n) => at[n] < 0);
   if (missing.length) throw new Error(`This is not an Analyzer combined CSV. Missing: ${missing.join(', ')}.`);
   const dets = [], files = new Set(), unmatched = new Map(); let minConf = 0, partial = 0, filtered = false;
@@ -39,9 +39,9 @@ export function readRun(text, version, names) {
     if (length < WINDOW - 0.01) { partial++; continue; }                 // short window at the end of a recording
     const sci = v[at['scientific name']], sp = version === '2.4' ? names.from24.get(sci) : names.in30.has(sci) ? sci : undefined;
     if (!sp) { unmatched.set(sci, (unmatched.get(sci) || 0) + 1); continue; }
-    dets.push({ file, start, sp, conf: +v[at.confidence], line });
+    dets.push({ file, start, sp, conf: +v[at.confidence], line, label: v[at.expert_label] === '1' });
   }
-  return { version, header, dets, files, minConf, partial, filtered, unmatched };
+  return { version, header, dets, files, minConf, partial, filtered, unmatched, labelled: at.expert_label >= 0 };
 }
 
 const base = (p) => p.split(/[\\/]/).pop();
@@ -105,6 +105,17 @@ export function detail(p, sp, { cut24 = 0.75, cut30 = 0.75, unit = 'window' } = 
   return { windows, count, recordings: [...rec.values()] };
 }
 
+// One species: the v2.4 cutoff stays fixed and the v3.0 cutoff moves in steps of 0.01.
+export function speciesSweep(p, sp, { cut24 = 0.75, unit = 'window' } = {}) {
+  const only = new Set([sp]), size = unit === 'minute' ? 60 : WINDOW, A = places(p, p.a, cut24, unit, only).get(sp) || new Map(), best = new Map();
+  for (const d of p.b.dets) if (d.sp === sp) { const k = p.id(d.file) + '|' + Math.floor(d.start / size); best.set(k, Math.max(best.get(k) ?? 0, d.conf)); }
+  const at = Array.from({ length: 101 }, () => ({ kept: 0, gained: 0 }));      // places whose best v3.0 score is in each step
+  for (const [k, conf] of best) at[Math.floor(conf * 100 + 1e-9)][A.has(k) ? 'kept' : 'gained']++;
+  const out = [], first = Math.max(1, Math.ceil(p.b.minConf * 100 - 1e-9)); let kept = 0, gained = 0;
+  for (let i = 100; i >= first; i--) { kept += at[i].kept; gained += at[i].gained; out.unshift({ cut: i / 100, n24: A.size, kept, lost: A.size - kept, gained, keptShare: share(kept, A.size), change: share(kept + gained, A.size) }); }
+  return out;
+}
+
 // A few windows of one type at random, from detail().windows, for a quick look. The same seed gives the same order every time, so the
 // list does not jump about while a cutoff moves.
 export function sample(windows, type, n, seed = 1) {
@@ -125,6 +136,23 @@ export function sweep(p, opts, from = Math.max(p.a.minConf, p.b.minConf, 0.1)) {
   const only = new Set(compare(p, opts).species.filter((r) => r.group === 'compare').map((r) => r.sp)), out = [];
   for (let i = Math.ceil(from * 20 - 1e-9); i <= 19; i++) out.push({ cut: i / 20, ...compare(p, { ...opts, only, cut24: i / 20, cut30: i / 20 }).total });
   return out;
+}
+
+// For files with an expert_label column (see make_labelled.py): how many lost, kept and gained windows match an expert's label for
+// the same species. Lists every species, whatever its count, and always 3-second windows. null if the files have no labels.
+// only: a Set of species to count in the total, instead of all of them.
+export function labels(p, { cut24 = 0.75, cut30 = 0.75, only = null } = {}) {
+  if (!p.a.labelled || !p.b.labelled) return null;
+  const A = places(p, p.a, cut24, 'window'), B = places(p, p.b, cut30, 'window'), none = new Map(), species = [];
+  const empty = () => ({ lost: { n: 0, match: 0 }, kept: { n: 0, match: 0 }, gained: { n: 0, match: 0 } }), total = empty();
+  for (const sp of new Set([...A.keys(), ...B.keys()])) {
+    const a = A.get(sp) || none, b = B.get(sp) || none, r = { sp, ...empty() };
+    const add = (type, d) => { for (const x of !only || only.has(sp) ? [r[type], total[type]] : [r[type]]) { x.n++; if (d.label) x.match++; } };
+    for (const [k, d] of a) add(b.has(k) ? 'kept' : 'lost', d);
+    for (const [k, d] of b) if (!a.has(k)) add('gained', d);
+    species.push(r);
+  }
+  return { total, species };
 }
 
 // CSV for Analyzer's Segments tab: the user's own rows, unchanged. Always 3-second windows. which is 'gained' or 'lost'.

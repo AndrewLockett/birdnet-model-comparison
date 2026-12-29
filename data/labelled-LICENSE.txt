@@ -1,0 +1,10 @@
+labelled-2.4.csv.gz and labelled-3.0.csv.gz
+
+BirdNET v2.4 and v3.0 detections for 543 recordings from seven WABAD sites (BIAL, CLH, GLEN, KAR, SCHF, SCHG and SLOB), each marked to show whether it overlaps an expert label.
+
+Source: Perez-Granados, C. and others (2025). WABAD: A World Annotated Bird Acoustic Dataset for Passive Acoustic Monitoring.
+https://doi.org/10.5281/zenodo.17293588
+
+Changes: the recordings were analysed with BirdNET-Analyzer 3.0.0, and the results compared with the labels. Species that do not occur at a site were left out.
+
+These two files are not covered by this repository's MIT licence. WABAD's page gives both CC BY 4.0 and CC BY-NC 4.0, so the stricter one applies here: Creative Commons Attribution-NonCommercial 4.0 International, https://creativecommons.org/licenses/by-nc/4.0/
